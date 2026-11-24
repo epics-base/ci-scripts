@@ -1116,15 +1116,19 @@ def prepare_rtems_cross(epics_arch, version):
 
     print("Cross compiler RTEMS{0} @ {1}".format(version, epics_arch))
 
+    rtems_version = version
+    if int(version.split(".")[0].split("-")[0]) >= 6:
+        rtems_version = version.split(".")[0].split("-")[0]
+
     if ci["os"] == "linux":
-        download_rtems(version, rtems_bsp)
+        download_rtems(version, rtems_bsp, epics_arch, rtems_version)
 
     edit_make_file(
         "a",
         ["configure", "os", "CONFIG_SITE.Common.RTEMS"],
         {
-            "RTEMS_VERSION": version,
-            "RTEMS_BASE": "/opt/rtems/" + version,
+            "RTEMS_VERSION": rtems_version,
+            "RTEMS_BASE": "/opt/rtems/" + rtems_version,
         },
     )
 
@@ -1138,32 +1142,56 @@ def prepare_rtems_cross(epics_arch, version):
         ["re2c", "g++-mingw-w64-i686", "g++-mingw-w64-x86-64", "qemu-system-x86"]
     )
 
-def download_rtems(version, rtems_bsp):
-    rsb_release = os.environ.get("RSB_BUILD", "20210306")
-    tar_name = "{0}-rtems{1}.tar.xz".format(rtems_bsp, version)
-    print("Downloading RTEMS {0} cross compiler: {1}".format(version, tar_name))
-    sys.stdout.flush()
-    sp.check_call(
-        [
-            "curl",
-            "-fsSL",
-            "--retry",
-            "3",
-            "-o",
-            tar_name,
-            "https://github.com/mdavidsaver/rsb/releases/download/{0}%2F{1}/{2}".format(
-                version, rsb_release, tar_name
-            ),
-        ],
-        cwd=toolsdir,
-    )
-    sudo_prefix = []
-    if ci["service"] == "github-actions":
-        sudo_prefix = ["sudo"]
-    sp.check_call(
-        sudo_prefix + ["tar", "-C", "/", "-xmJ", "-f", os.path.join(toolsdir, tar_name)]
-    )
-    os.remove(os.path.join(toolsdir, tar_name))
+def download_rtems(version, rtems_bsp, epics_arch, rtems_version):
+    if glob("/opt/rtems/" + rtems_version + "/bin/*-gcc"):
+        print("Using installed RTEMS {0} cross compiler in /opt/rtems/{1}"
+              .format(version, rtems_version))
+    else:
+        if int(version.split(".")[0].split("-")[0]) >= 6:
+            rsb_release = os.environ.get(
+                "RSB_BUILD", "latest" if version == rtems_version else version)
+            rsb_repourl = os.environ.get(
+                "RSB_REPOURL", "https://github.com/epics-base/rtems-builder")
+        else:
+            rsb_release = os.environ.get("RSB_BUILD", "20210306")
+            rsb_repourl = os.environ.get("RSB_REPOURL",
+                                         "https://github.com/mdavidsaver/rsb")
+        tar_name = "{0}-rtems{1}.tar.xz".format(rtems_bsp, version)
+        print("Downloading RTEMS {0} cross compiler: {1}"
+              .format(version, tar_name))
+        sys.stdout.flush()
+        try:
+            sp.check_call(
+                [
+                    "curl",
+                    "-fsSL",
+                    "--retry",
+                    "3",
+                    "-o",
+                    tar_name,
+                    "{0}/releases/download/{1}%2F{2}/{3}".format(
+                        rsb_repourl, rtems_version, rsb_release, tar_name
+                    ),
+                ],
+                cwd=toolsdir,
+            )
+        except sp.CalledProcessError:
+            if int(version.split(".")[0].split("-")[0]) >= 6:
+                print("{0}RTEMS target {1}@{2} is not available in "
+                      "rtems-builder: "
+                      "no {3} in release {4}/{5} of {6}{7}".format(
+                          ANSI_RED, epics_arch, version, tar_name,
+                          rtems_version, rsb_release, rsb_repourl, ANSI_RESET))
+                sys.stdout.flush()
+            raise
+        sudo_prefix = []
+        if ci["service"] == "github-actions":
+            sudo_prefix = ["sudo"]
+        sp.check_call(
+            sudo_prefix + ["tar", "-C", "/", "-xmJ", "-f",
+                           os.path.join(toolsdir, tar_name)]
+        )
+        os.remove(os.path.join(toolsdir, tar_name))
     for rtems_cc in glob("/opt/rtems/*/bin/*-gcc"):
         print("{0}{1} --version{2}".format(ANSI_CYAN, rtems_cc, ANSI_RESET))
         sys.stdout.flush()
