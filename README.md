@@ -147,10 +147,10 @@ for more details.
 
     BASE=3.15
     ASYN=R4-34
-    SNCSEQ=R2-2-8
+    SNCSEQ=R2-2-10
     ```
     will compile against the EPICS Base 3.15 branch, the Sequencer
-    release 2.2.8 and release 4.34 of asyn.
+    release 2.2.10 and release 4.34 of asyn.
     (Any settings can be overridden from the specific job line
     in the service configuration, e.g., `.travis.yml`.)
 
