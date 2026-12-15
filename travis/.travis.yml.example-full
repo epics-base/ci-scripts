@@ -31,6 +31,8 @@ addons:
     - g++-mingw-w64-x86-64
     # for RTEMS cross builds
     - qemu-system-x86
+    # for the sequencer
+    - re2c
     # for .zip/.7z archive hooks
     - p7zip-full
   homebrew:
