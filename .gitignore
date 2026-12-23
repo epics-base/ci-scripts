@@ -1,3 +1,11 @@
+/bin/
+/db/
+/dbd/
+/include/
+/lib/
+/configure/*.local
+
+O.*/
 /QtC-*
 
 *.orig
