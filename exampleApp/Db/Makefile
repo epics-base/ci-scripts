@@ -1,16 +1,19 @@
+# SPDX-FileCopyrightText: 1998 Argonne National Laboratory
+#
+# SPDX-License-Identifier: EPICS
+
 TOP=../..
 include $(TOP)/configure/CONFIG
 #----------------------------------------
 #  ADD MACRO DEFINITIONS BELOW HERE
 
 # Install databases, templates & substitutions like this
+DB += circle.db
 DB += dbExample1.db
 DB += dbExample2.db
+DB += exampleVersion.db
 DB += dbSubExample.db
 DB += user.substitutions
-
-# Host-side expansion of substitutions file with MSI
-DB += dbExample3.db
 
 # If <anyname>.db template is not named <anyname>*.template add
 # <anyname>_TEMPLATE = <templatename>

@@ -1,3 +1,7 @@
+/* SPDX-FileCopyrightText: 1998 Argonne National Laboratory */
+
+/* SPDX-License-Identifier: EPICS */
+
 /* xxxRecord.c */
 /* Example record support module */
 
@@ -63,52 +67,43 @@ rset xxxRSET={
 };
 epicsExportAddress(rset,xxxRSET);
 
-typedef struct xxxset { /* xxx input dset */
-    long		number;
-    DEVSUPFUN	dev_report;
-    DEVSUPFUN	init;
-    DEVSUPFUN	init_record; /*returns: (-1,0)=>(failure,success)*/
-    DEVSUPFUN	get_ioint_info;
-    DEVSUPFUN	read_xxx;
-}xxxdset;
-
 static void checkAlarms(xxxRecord *prec);
 static void monitor(xxxRecord *prec);
-
+
 static long init_record(struct dbCommon *pcommon, int pass)
 {
-    xxxRecord *prec = (xxxRecord *)pcommon;
-    xxxdset	*pdset;
-    long	status;
+    xxxRecord   *prec = (xxxRecord *)pcommon;
+    xxxdset     *pdset;
+    long        status;
 
     if (pass==0) return(0);
 
     if(!(pdset = (xxxdset *)(prec->dset))) {
-    recGblRecordError(S_dev_noDSET,(void *)prec,"xxx: init_record");
-    return(S_dev_noDSET);
+        recGblRecordError(S_dev_noDSET,prec,"xxx: init_record");
+        return(S_dev_noDSET);
     }
     /* must have read_xxx function defined */
-    if( (pdset->number < 5) || (pdset->read_xxx == NULL) ) {
-    recGblRecordError(S_dev_missingSup,(void *)prec,"xxx: init_record");
-    return(S_dev_missingSup);
+    if( (pdset->common.number < 5) || (pdset->read_xxx == NULL) ) {
+        recGblRecordError(S_dev_missingSup,prec,"xxx: init_record");
+        return(S_dev_missingSup);
     }
 
-    if( pdset->init_record ) {
-    if((status=(*pdset->init_record)(prec))) return(status);
+    if( pdset->common.init_record ) {
+        if((status=(*pdset->common.init_record)(pcommon))) return(status);
     }
     return(0);
 }
-
+
 static long process(struct dbCommon *pcommon)
 {
-    xxxRecord	*prec = (xxxRecord *)pcommon;
-    xxxdset		*pdset = (xxxdset *)(prec->dset);
-    long		 status;
-    unsigned char    pact=prec->pact;
+    xxxRecord       *prec = (xxxRecord *)pcommon;
+    xxxdset         *pdset = (xxxdset *)(prec->dset);
+    long            status;
+    unsigned char   pact=prec->pact;
 
     if( (pdset==NULL) || (pdset->read_xxx==NULL) ) {
         prec->pact=TRUE;
-        recGblRecordError(S_dev_missingSup,(void *)prec,"read_xxx");
+        recGblRecordError(S_dev_missingSup,prec,"read_xxx");
         return(S_dev_missingSup);
     }
 
@@ -129,10 +124,10 @@ static long process(struct dbCommon *pcommon)
     prec->pact=FALSE;
     return(status);
 }
-
+
 static long get_units(DBADDR *paddr, char *units)
 {
-    xxxRecord	*prec=(xxxRecord *)paddr->precord;
+    xxxRecord   *prec=(xxxRecord *)paddr->precord;
 
     strncpy(units,prec->egu,DB_UNITS_SIZE);
     return(0);
@@ -140,18 +135,18 @@ static long get_units(DBADDR *paddr, char *units)
 
 static long get_precision(const DBADDR *paddr, long *precision)
 {
-    xxxRecord	*prec=(xxxRecord *)paddr->precord;
+    xxxRecord   *prec=(xxxRecord *)paddr->precord;
 
     *precision = prec->prec;
-    if(paddr->pfield == (void *)&prec->val) return(0);
+    if(paddr->pfield == &prec->val) return(0);
     recGblGetPrec(paddr,precision);
     return(0);
 }
 
 static long get_graphic_double(DBADDR *paddr,struct dbr_grDouble *pgd)
 {
-    xxxRecord	*prec=(xxxRecord *)paddr->precord;
-    int		fieldIndex = dbGetFieldIndex(paddr);
+    xxxRecord   *prec=(xxxRecord *)paddr->precord;
+    int         fieldIndex = dbGetFieldIndex(paddr);
 
     if(fieldIndex == xxxRecordVAL
     || fieldIndex == xxxRecordHIHI
@@ -168,24 +163,24 @@ static long get_graphic_double(DBADDR *paddr,struct dbr_grDouble *pgd)
 
 static long get_control_double(DBADDR *paddr,struct dbr_ctrlDouble *pcd)
 {
-    xxxRecord	*prec=(xxxRecord *)paddr->precord;
-    int		fieldIndex = dbGetFieldIndex(paddr);
+    xxxRecord   *prec=(xxxRecord *)paddr->precord;
+    int         fieldIndex = dbGetFieldIndex(paddr);
 
     if(fieldIndex == xxxRecordVAL
     || fieldIndex == xxxRecordHIHI
     || fieldIndex == xxxRecordHIGH
     || fieldIndex == xxxRecordLOW
     || fieldIndex == xxxRecordLOLO) {
-    pcd->upper_ctrl_limit = prec->hopr;
-    pcd->lower_ctrl_limit = prec->lopr;
+        pcd->upper_ctrl_limit = prec->hopr;
+        pcd->lower_ctrl_limit = prec->lopr;
     } else recGblGetControlDouble(paddr,pcd);
     return(0);
 }
 
 static long get_alarm_double(DBADDR *paddr,struct dbr_alDouble *pad)
 {
-    xxxRecord	*prec=(xxxRecord *)paddr->precord;
-    int		fieldIndex = dbGetFieldIndex(paddr);
+    xxxRecord   *prec=(xxxRecord *)paddr->precord;
+    int         fieldIndex = dbGetFieldIndex(paddr);
 
     if(fieldIndex == xxxRecordVAL) {
         pad->upper_alarm_limit = prec->hhsv ? prec->hihi : epicsNAN;
@@ -195,15 +190,15 @@ static long get_alarm_double(DBADDR *paddr,struct dbr_alDouble *pad)
     } else recGblGetAlarmDouble(paddr,pad);
     return(0);
 }
-
+
 static void checkAlarms(xxxRecord *prec)
 {
-    double		val, hyst, lalm;
-    float		hihi, high, low, lolo;
-    unsigned short	hhsv, llsv, hsv, lsv;
+    double          val, hyst, lalm;
+    float           hihi, high, low, lolo;
+    unsigned short  hhsv, llsv, hsv, lsv;
 
     if(prec->udf == TRUE ){
-        recGblSetSevr(prec,UDF_ALARM,INVALID_ALARM);
+        recGblSetSevr(prec,UDF_ALARM,prec->udfs);
         return;
     }
     hihi = prec->hihi; lolo = prec->lolo; high = prec->high; low = prec->low;
@@ -238,11 +233,11 @@ static void checkAlarms(xxxRecord *prec)
     prec->lalm = val;
     return;
 }
-
+
 static void monitor(xxxRecord *prec)
 {
-    unsigned short	monitor_mask;
-    double		delta;
+    unsigned short  monitor_mask;
+    double          delta;
 
         monitor_mask = recGblResetAlarms(prec);
     /* check for value change */
