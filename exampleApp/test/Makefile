@@ -8,8 +8,8 @@ TOP = ../..
 
 include $(TOP)/configure/CONFIG
 
-# use the new RSET definition
-USR_CPPFLAGS += -DUSE_TYPED_RSET
+# use the typed entry tables
+USR_CPPFLAGS += -DUSE_TYPED_RSET -DUSE_TYPED_DSET -DUSE_TYPED_DRVET
 
 TARGETS += $(COMMON_DIR)/exampleTest.dbd
 DBDDEPENDS_FILES += exampleTest.dbd$(DEP)
@@ -17,18 +17,24 @@ exampleTest_DBD += example.dbd
 
 TESTFILES += $(COMMON_DIR)/exampleTest.dbd
 
-testHarness_SRCS += exampleTest_registerRecordDeviceDriver.cpp
-
 PROD_LIBS += exampleSupport
 ifneq ($(SNCSEQ),)
     PROD_LIBS += seq pv
 endif
+ifdef EPICS_QSRV_MAJOR_VERSION
+    PROD_LIBS += qsrv
+    PROD_LIBS += $(EPICS_BASE_PVA_CORE_LIBS)
+endif
+
 PROD_LIBS += $(EPICS_BASE_IOC_LIBS)
 
 TESTPROD_HOST += exampleTest
 exampleTest_SRCS += exampleTest.c
 exampleTest_SRCS += exampleTest_registerRecordDeviceDriver.cpp
+
 testHarness_SRCS += exampleTest.c
+testHarness_SRCS += exampleTest_registerRecordDeviceDriver.cpp
+
 TESTFILES += ../../../db/dbExample1.db
 TESTS += exampleTest
 
@@ -44,9 +50,6 @@ endif
 
 PROD_vxWorks = exampleTestHarness
 PROD_RTEMS = exampleTestHarness
-
-TESTSPEC_vxWorks = exampleTestHarness.munch; epicsRunExampleTests
-TESTSPEC_RTEMS = exampleTestHarness.boot; epicsRunExampleTests
 
 TESTSCRIPTS_HOST += $(TESTS:%=%.t)
 ifneq ($(filter $(T_A),$(CROSS_COMPILER_RUNTEST_ARCHS)),)

@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2015 Argonne National Laboratory
+#
+# SPDX-License-Identifier: EPICS
+
+device(lsi,INST_IO,devexampleVersion,"example version")

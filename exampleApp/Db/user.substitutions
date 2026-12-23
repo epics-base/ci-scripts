@@ -1,4 +1,12 @@
+# SPDX-FileCopyrightText: 2006 Argonne National Laboratory
+#
+# SPDX-License-Identifier: EPICS
+
 # Example substitutions file
+
+file "db/circle.db" {
+    { user = "ralph" }
+}
 
 file "db/dbExample1.db" {
     { user = "ralph" }
