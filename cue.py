@@ -1043,7 +1043,11 @@ def language_standard_config():
     option, so these are defaults that users and modules can override.
 
     Make runs the check once per target architecture, as the (cross) compilers
-    may be too old to know a standard (e.g., C17 needs gcc 8)."""
+    may be too old to know a standard (e.g., C17 needs gcc 8).
+
+    Base 3.14 has an error in a template that is never instantiated (tsSLList.h).
+    Since gcc 15 this needs -Wno-template-body to compile. The check uses the
+    positive option, as gcc silently accepts any unknown -Wno-* option."""
     if ci['compiler'].startswith('vs'):
         # Visual Studio has different options and no setting for C++03
         return ''
@@ -1060,6 +1064,10 @@ ifdef T_A
   CXX_STD_FLAG_$(T_A) := $(if $(shell $(CCC) {cxx_std} {cxx_check}),{cxx_std})
   POSIX_CFLAGS += $(C_STD_FLAG_$(T_A))
   POSIX_CXXFLAGS += $(CXX_STD_FLAG_$(T_A))
+  ifeq ($(BASE_3_14),YES)
+    CXX_TEMPLATE_FLAG_$(T_A) := $(if $(shell $(CCC) -Werror -Wtemplate-body {cxx_check}),-Wno-template-body)
+    POSIX_CXXFLAGS += $(CXX_TEMPLATE_FLAG_$(T_A))
+  endif
 endif
 '''.format(c_std=C_STANDARD, c_check=check.format('-x c'),
            cxx_std=CXX_STANDARD, cxx_check=check.format('-x c++'))

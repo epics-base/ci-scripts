@@ -1050,11 +1050,11 @@ class TestLanguageStandards(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.workdir)
 
-    def flags(self, compiler, settings=''):
+    def flags(self, compiler, settings='', base314='NO'):
         """Run the generated configuration through make, return (CFLAGS, CXXFLAGS)"""
         makefile = os.path.join(self.workdir, 'Makefile')
         with open(makefile, 'w') as f:
-            f.write('T_A = test-arch\nCC = {0}\nCCC = {0}\n'.format(compiler))
+            f.write('T_A = test-arch\nBASE_3_14 = {1}\nCC = {0}\nCCC = {0}\n'.format(compiler, base314))
             f.write(cue.language_standard_config())
             f.write('CFLAGS = $(POSIX_CFLAGS) $(USR_CFLAGS)\n')
             f.write('CXXFLAGS = $(POSIX_CXXFLAGS) $(USR_CXXFLAGS)\n')
@@ -1087,6 +1087,16 @@ class TestLanguageStandards(unittest.TestCase):
         cue.ci['compiler'] = 'gcc'
         self.assertEqual(self.flags(self.fake_compiler('-std=gnu17')), ('', '-std=gnu++03'))
         self.assertEqual(self.flags(self.fake_compiler('-std=gnu++03')), ('-std=gnu17', ''))
+
+    @unittest.skipIf(ci_os == 'windows', 'Fake compiler is a shell script')
+    def test_NoTemplateBodyOnlyForBase314(self):
+        cue.ci['compiler'] = 'gcc'
+        new, old = '-foo', '-Wtemplate-body'
+        for base314, unsupported, expected in [('YES', new, '-std=gnu++03 -Wno-template-body'),
+                                               ('YES', old, '-std=gnu++03'),
+                                               ('NO', new, '-std=gnu++03')]:
+            self.assertEqual(self.flags(self.fake_compiler(unsupported), base314=base314),
+                             ('-std=gnu17', expected))
 
     @unittest.skipIf(ci_os == 'windows', 'Fake compiler is a shell script')
     def test_UserSettingComesLast(self):

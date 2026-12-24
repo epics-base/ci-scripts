@@ -213,6 +213,9 @@ A standard is only set if the compiler supports it. E.g., the RTEMS
 cross-compilers are too old for C17 and use their own default for C code.
 Visual Studio compilers always use their own defaults.
 
+For Base 3.14, `-Wno-template-body` is added for C++ if the compiler knows it,
+as gcc 15 and newer otherwise reject one of the Base header files.
+
 If your module or one of its dependencies needs a different standard, set
 `USR_CFLAGS` and/or `USR_CXXFLAGS` in the environment of the CI job, e.g.
 
