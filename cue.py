@@ -184,6 +184,10 @@ places = {}
 extra_makeargs = []
 make_timeout = 0.
 
+# Default language standards (gcc/clang options)
+C_STANDARD = '-std=gnu17'
+CXX_STANDARD = '-std=gnu++03'
+
 is_base314 = False
 is_make3 = False
 has_test_results = False
@@ -1028,6 +1032,39 @@ def edit_make_file(mode, path, values):
             f.write(variable + op + value + "\n")
 
 
+def language_standard_config():
+    """Return the Make configuration that sets the default language standards.
+
+    C code is compiled as C17, C++ code as C++03 (the last one before C++11),
+    in both cases with GNU extensions.
+
+    The flags are added to POSIX_C[XX]FLAGS, which Base puts on the command line
+    before USR_C[XX]FLAGS and CMD_C[XX]FLAGS. The compiler uses the last -std
+    option, so these are defaults that users and modules can override.
+
+    Make runs the check once per target architecture, as the (cross) compilers
+    may be too old to know a standard (e.g., C17 needs gcc 8)."""
+    if ci['compiler'].startswith('vs'):
+        # Visual Studio has different options and no setting for C++03
+        return ''
+
+    if ci['os'] == 'windows':
+        # may run in cmd or sh, which don't share a syntax for discarding stderr
+        check = '-dM -E {0} nul'
+    else:
+        check = '-dM -E {0} /dev/null 2>/dev/null'
+
+    return '''
+ifdef T_A
+  C_STD_FLAG_$(T_A) := $(if $(shell $(CC) {c_std} {c_check}),{c_std})
+  CXX_STD_FLAG_$(T_A) := $(if $(shell $(CCC) {cxx_std} {cxx_check}),{cxx_std})
+  POSIX_CFLAGS += $(C_STD_FLAG_$(T_A))
+  POSIX_CXXFLAGS += $(CXX_STD_FLAG_$(T_A))
+endif
+'''.format(c_std=C_STANDARD, c_check=check.format('-x c'),
+           cxx_std=CXX_STANDARD, cxx_check=check.format('-x c++'))
+
+
 def handle_old_cross_variables():
     if "CI_CROSS_TARGETS" not in os.environ:
         os.environ["CI_CROSS_TARGETS"] = ""
@@ -1420,6 +1457,7 @@ ifdef T_A
   COLOR_FLAG_$(T_A) := $(shell $(CPP) -fdiagnostics-color -E - </dev/null >/dev/null 2>/dev/null && echo -fdiagnostics-color)
   USR_CPPFLAGS += $(COLOR_FLAG_$(T_A))
 endif''')
+            f.write(language_standard_config())
 
         fold_end('set.up.epics_build', 'Configuring EPICS build system')
 

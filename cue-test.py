@@ -10,6 +10,7 @@ from __future__ import print_function
 import sys, os, shutil, fileinput
 import re
 import subprocess as sp
+import tempfile
 import unittest
 import logging
 import fnmatch
@@ -1039,6 +1040,61 @@ LINE2=NO
         hook = os.path.join(builddir, 'test.7z')
         cue.extract_archive(hook, cwd=self.location)
         self.assertTrue(os.path.exists(self.new_file), "archive extract didn't add new file")
+
+class TestLanguageStandards(unittest.TestCase):
+    def setUp(self):
+        cue.clear_lists()
+        cue.detect_context()
+        self.workdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.workdir)
+
+    def flags(self, compiler, settings=''):
+        """Run the generated configuration through make, return (CFLAGS, CXXFLAGS)"""
+        makefile = os.path.join(self.workdir, 'Makefile')
+        with open(makefile, 'w') as f:
+            f.write('T_A = test-arch\nCC = {0}\nCCC = {0}\n'.format(compiler))
+            f.write(cue.language_standard_config())
+            f.write('CFLAGS = $(POSIX_CFLAGS) $(USR_CFLAGS)\n')
+            f.write('CXXFLAGS = $(POSIX_CXXFLAGS) $(USR_CXXFLAGS)\n')
+            f.write(settings)
+            f.write('$(info C:$(strip $(CFLAGS)))\n$(info CXX:$(strip $(CXXFLAGS)))\nall: ;\n')
+        out = sp.check_output(['make', '-s', '-f', makefile], cwd=self.workdir).decode('ascii')
+        return (re.search(r'^C:(.*?)\r?$', out, re.M).group(1),
+                re.search(r'^CXX:(.*?)\r?$', out, re.M).group(1))
+
+    def fake_compiler(self, unsupported):
+        """Create a compiler that doesn't know the unsupported option"""
+        compiler = os.path.join(self.workdir, 'fakecc')
+        with open(compiler, 'w') as f:
+            f.write('#!/bin/sh\ncase " $* " in *" {0} "*) echo "unknown option" >&2; exit 1;; esac\n'
+                    'echo "#define FOO 1"\n'.format(unsupported))
+        os.chmod(compiler, 0o755)
+        return compiler
+
+    def test_NotSetForVisualStudio(self):
+        cue.ci['compiler'] = 'vs2022'
+        self.assertEqual(cue.language_standard_config(), '')
+
+    @unittest.skipIf(ci_os == 'windows', 'Fake compiler is a shell script')
+    def test_Supported(self):
+        cue.ci['compiler'] = 'gcc'
+        self.assertEqual(self.flags(self.fake_compiler('-foo')), ('-std=gnu17', '-std=gnu++03'))
+
+    @unittest.skipIf(ci_os == 'windows', 'Fake compiler is a shell script')
+    def test_UnsupportedByCompiler(self):
+        cue.ci['compiler'] = 'gcc'
+        self.assertEqual(self.flags(self.fake_compiler('-std=gnu17')), ('', '-std=gnu++03'))
+        self.assertEqual(self.flags(self.fake_compiler('-std=gnu++03')), ('-std=gnu17', ''))
+
+    @unittest.skipIf(ci_os == 'windows', 'Fake compiler is a shell script')
+    def test_UserSettingComesLast(self):
+        cue.ci['compiler'] = 'gcc'
+        self.assertEqual(self.flags(self.fake_compiler('-foo'),
+                                    'USR_CFLAGS = -std=gnu11\nUSR_CXXFLAGS = -std=gnu++17\n'),
+                         ('-std=gnu17 -std=gnu11', '-std=gnu++03 -std=gnu++17'))
+
 
 @unittest.skipIf(ci_os != 'linux', 'CrossCompatibilityHandling tests only apply to linux')
 class TestCrossCompatibilityHandling(unittest.TestCase):
