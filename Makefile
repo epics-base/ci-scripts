@@ -5,7 +5,12 @@ include $(TOP)/configure/CONFIG
 # Directories to build, any order
 DIRS += configure
 DIRS += $(wildcard *Sup)
-DIRS += $(wildcard *App)
+ifeq ($(BASE_3_14),YES)
+# Base 3.14 can't build the current exampleApp, it has its own example
+DIRS += example314App
+else
+DIRS += $(filter-out example314App, $(wildcard *App))
+endif
 DIRS += $(wildcard *Top)
 DIRS += $(wildcard iocBoot)
 

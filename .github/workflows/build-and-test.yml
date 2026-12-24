@@ -53,6 +53,18 @@ jobs:
             configuration: static
             base: "3.15"
             name: "B-3.15 Ub-24 gcc-13, static"
+
+          - os: ubuntu-24.04
+            cmp: gcc
+            configuration: default
+            base: "3.14"
+            name: "B-3.14 Ub-24 gcc-13"
+
+          - os: ubuntu-24.04
+            cmp: gcc
+            configuration: static
+            base: "3.14"
+            name: "B-3.14 Ub-24 gcc-13, static"
     steps:
     - uses: actions/checkout@v7
     - name: Prepare and compile dependencies
@@ -116,6 +128,12 @@ jobs:
             configuration: static
             base: "3.15"
             name: "B-3.15 Win-25 MSC-26 static"
+
+          - os: windows-2025
+            cmp: vs
+            configuration: static
+            base: "3.14"
+            name: "B-3.14 Win-25 MSC-26 static"
 
     steps:
     - uses: actions/checkout@v7

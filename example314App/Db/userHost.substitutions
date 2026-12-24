@@ -1,0 +1,12 @@
+# Example substitutions file
+
+file "db/dbExample1.db" {
+    { user = "ralphHost" }
+}
+
+file db/dbExample2.db {
+    pattern { user, no, scan }
+        { "ralphHost", 1, "1 second" }
+        { "ralphHost", 2, "2 second" }
+        { "ralphHost", 3, "5 second" }
+}
