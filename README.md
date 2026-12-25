@@ -203,6 +203,29 @@ if you need spaces inside an extra argument.
 The YAML syntax needed to set environment variables depends on the CI
 service and platform. (See the full example configuration file.)
 
+## Language Standards
+
+With gcc and clang, all code (EPICS Base, dependencies and your main module)
+is compiled as C17 (`-std=gnu17`) and C++03 (`-std=gnu++03`) by default.
+These defaults work for all supported versions of EPICS Base.
+
+A standard is only set if the compiler supports it. E.g., the RTEMS
+cross-compilers are too old for C17 and use their own default for C code.
+Visual Studio compilers always use their own defaults.
+
+For Base 3.14, `-Wno-template-body` is added for C++ if the compiler knows it,
+as gcc 15 and newer otherwise reject one of the Base header files.
+
+If your module or one of its dependencies needs a different standard, set
+`USR_CFLAGS` and/or `USR_CXXFLAGS` in the environment of the CI job, e.g.
+
+    USR_CXXFLAGS="-std=gnu++17"
+
+These variables are added to the configuration of EPICS Base, so they apply to
+all modules. When using a cache, clear it after changing them.
+Alternatively, a module can add a `-std=` option to these variables in its own
+Makefiles, which takes precedence.
+
 ## Setup Files
 
 Your module might depend on EPICS Base and a few other support modules.
